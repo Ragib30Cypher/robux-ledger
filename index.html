@@ -447,6 +447,38 @@
         font-size: 18px;
       }
     }
+    .tax-pills {
+      display: grid;
+      grid-template-columns: 1.35fr 1.15fr 0.85fr;
+      gap: 5px;
+      margin-top: 6px;
+    }
+    .tax-pills label {
+      position: relative;
+      display: grid;
+      place-items: center;
+      min-height: 44px;
+      text-align: center;
+      cursor: pointer;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      font-size: clamp(11px, 3vw, 14px);
+    }
+    .tax-pills input {
+      position: absolute;
+      opacity: 0;
+      width: 1px;
+      height: 1px;
+    }
+    .tax-pills label:has(:checked) {
+      color: var(--purple);
+      border-color: currentColor;
+      background: #8561ff20;
+    }
+    .tax-pills label:focus-within { outline: 2px solid var(--ink) }
+    .options summary { cursor: pointer; color: var(--purple); padding: 8px 0 }
+    .options .fields { margin: 6px 0 }
+    dialog input, dialog select { font-size: 16px }
   </style>
   <body>
     <div id="shade" hidden onclick="menu(false)"></div>
@@ -1366,43 +1398,35 @@
         let names = [
           ...new Set(orders.filter((r) => r.buy === buy).map((r) => r.name)),
         ];
+        const modes = [
+          ["Covered (30%)", delivery[1]],
+          ["Not Covered", delivery[2]],
+          ["No Tax", delivery[4]],
+        ];
+        const pills = modes.map(([label, value], i) =>
+          `<label><input type="radio" name="delivery" value="${esc(value)}" ${i === 2 ? "checked" : ""}>${label}</label>`
+        ).join("");
         let f = modal(
           buy ? "Buy Robux" : "Sell Robux",
-          field(
-            "name",
-            buy ? "Supplier name" : "Customer name",
-            "text",
-            "",
-            "list=names",
-          ) +
+          qty("q", "Robux Amount (R$)") +
+            num("total", (buy ? "Total Cost" : "Selling Price") + " (" + unit() + ")") +
+            '<small class="wide" id="quote" aria-live="polite"></small>' +
+            (buy ? "" : `<div class="wide" role="radiogroup" aria-label="Tax Mode">
+              <small>Tax Mode</small><div class="tax-pills">${pills}</div></div>`) +
+            '<div class="wide">' +
+            field("name", buy ? "Supplier / Note (optional)" : "Customer / Username (optional)",
+              "text", "", "list=names optional") +
             "<datalist id=names>" +
             names.map((n) => "<option>" + esc(n) + "</option>").join("") +
-            "</datalist>" +
-            (buy
-              ? field("source", "Source type", sources)
-              : field("username", "Roblox username") +
-                field("contact", "Contact / platform", "text", "", "optional") +
-                field("delivery", "Delivery method", delivery)) +
-            qty() +
-            (buy
-              ? num(
-                  "rate",
-                  "Rate per 1,000 (" + unit() + ")",
-                  "",
-                  "step=any optional",
-                )
-              : "") +
-            num(
-              "total",
-              (buy ? "Total cost" : "Selling price") + " (" + unit() + ")",
-            ) +
-            method() +
-            field("status", "Payment status", statuses) +
+            "</datalist></div>" +
+            '<details class="wide options"><summary>More options</summary><div class="fields">' +
+            (buy ? field("source", "Source type", sources, "Account Stock")
+              : field("contact", "Contact / platform", "text", "", "optional")) +
+            field("method", "Payment method", methods, "Cash") +
+            field("status", "Payment status", statuses, "Paid") +
             num("paid", "Paid amount (" + unit() + ")") +
-            (buy ? "" : field("stage", "Order status", stages)) +
-            when() +
-            note() +
-            '<p class="wide green" id=quote></p>',
+            (buy ? "" : field("stage", "Order status", stages, "Delivered")) +
+            when() + (buy ? "" : note()) + "</div></details>",
           (v) => {
             let total = base(v.total),
               paid =
@@ -1416,12 +1440,13 @@
               v.status !== "Partial" || (paid > 0 && paid < total),
               "Partial amount must be between zero and total",
             );
-            delete v.rate;
+            v.name = v.name.trim() || (buy ? "Unknown supplier" : "Walk-in customer");
+            if (buy) v.notes = "";
+            else v.username = v.name.replace(/^@/, "").trim() || "Guest";
             delete v.status;
             return commit((x) =>
               x[buy ? "purchases" : "sales"].push({
                 ...v,
-                name: v.name.trim(),
                 q: +v.q,
                 id: id(),
                 paid,
@@ -1432,39 +1457,31 @@
           buy ? "Record purchase" : "Record sale",
         );
         let a = f.elements;
-        function update(e) {
-          let q = +a.q.value;
+        function update() {
+          const q = +a.q.value, price = +a.total.value;
+          const quote = f.querySelector("#quote");
           a.paid.disabled = a.status.value !== "Partial";
           a.paid.parentNode.hidden = a.paid.disabled;
           if (buy) {
-            if (e?.target === a.total)
-              a.rate.value = q ? (+a.total.value * 1000) / q : "";
-            else if ([a.q, a.rate].includes(e?.target) && a.rate.value)
-              a.total.value = round((q * a.rate.value) / 1000);
-          } else {
-            let m = a.delivery.value,
-              u = tax(q, m);
-            $("#quote").textContent =
-              (m === delivery[1]
-                ? "Set Gamepass price to R$ " + u + " • "
-                : "") +
-              "Stock required " +
-              u +
-              " / " +
-              stock +
-              " • Receives " +
-              net(q, m) +
-              " • " +
-              (u > stock
-                ? "Insufficient stock"
-                : "Estimated profit " +
-                  money(
-                    base(a.total.value) - (stock ? (value * u) / stock : 0),
-                  ));
+            quote.textContent = "Rate per 1k • " +
+              (q > 0 && price > 0 ? unit() + fmt(price * 1000 / q) : "—");
+            return;
+          }
+          const mode = a.delivery.value, used = tax(q, mode);
+          const gain = base(price) - (stock ? value * used / stock : 0);
+          const shortage = used > stock;
+          const ready = q > 0 && price > 0 && !shortage;
+          quote.className = "wide " + (shortage || (ready && gain < 0) ? "red" : "green");
+          quote.textContent = "Estimated net profit • " + (ready ? money(gain) : "—");
+          if (q > 0) {
+            quote.textContent += (mode === delivery[1] ? " · Gamepass price R$ " : " · Stock R$ ") +
+              fmt(used) + " · Receives R$ " + fmt(net(q, mode));
+            if (shortage) quote.textContent += " · Insufficient stock (" + fmt(stock) + " available)";
           }
         }
         f.oninput = update;
         update();
+        a.q.focus();
       }
       function detail(id) {
         let a = findOrder(id),

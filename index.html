@@ -223,6 +223,8 @@
     .green {
       color: var(--green);
     }
+    .amber { color: #fbbf24; }
+    .light .amber { color: #92400e; }
     .red {
       color: var(--red);
     }
@@ -539,7 +541,7 @@
         "wallets",
       ];
       const empty = () => ({
-        settings: { rate: 122, currency: "BDT", revision: 0 },
+        settings: { rate: 122, sellRate: 0, currency: "BDT", revision: 0 },
         ...Object.fromEntries(tables.map((t) => [t, []])),
       });
       const date = (n = 0) => {
@@ -681,7 +683,9 @@
           s = x.settings;
         const amount = (n) => Number.isFinite(n) && n >= 0 && n <= 1e12;
         check(
-          amount(s.rate) && s.rate > 0 && ["BDT", "USD"].includes(s.currency),
+          amount(s.sellRate ?? 0) &&
+            amount(s.rate) && s.rate > 0 &&
+            ["BDT", "USD"].includes(s.currency),
           "Invalid currency settings",
         );
         stock = value = profit = expenses = revenue = 0;
@@ -704,7 +708,7 @@
                 new Date(r.date).toISOString().slice(0, 10) === r.date &&
                 r.date <= date() &&
                 methods.includes(r.method) &&
-                r.total > 0,
+                (t === "sales" || r.total > 0),
             );
             if (t === "due_payments") continue;
             check(typeof r.name === "string" && r.name.trim());
@@ -715,7 +719,7 @@
             }
             check(
               Number.isSafeInteger(r.q) &&
-                r.q > 0 &&
+                (r.q > 0 || (t === "sales" && r.q === 0 && r.total > 0)) &&
                 r.q <= 1e9 &&
                 amount(r.paid) &&
                 r.paid <= r.total,
@@ -760,9 +764,14 @@
                 used +
                 " required",
             );
-            let cost = (value * used) / stock;
+            let cost = used ? (value * used) / stock : 0;
             stock -= used;
             value = stock ? value - cost : 0;
+            // Pending sales consume inventory now. Replay prices them at the original cost.
+            if (!r.total) {
+              sales.get(r.id).net_profit = 0;
+              continue;
+            }
             sales.get(r.id).net_profit = r.gain = r.total - cost;
             profit += r.gain;
             revenue += r.total;
@@ -777,14 +786,12 @@
           r.due = round(r.due - p.total);
           balances[p.method] += r.buy ? -p.total : p.total;
         }
-        for (let r of orders)
-          r.status = r.cancel
-            ? "Cancelled"
-            : !r.due
-              ? "Paid"
-              : r.due === r.total
-                ? "Due"
-                : "Partial";
+        for (let r of orders) {
+          if (r.cancel) r.status = "Cancelled";
+          else if (!r.total) r.status = "Price Pending";
+          else if (!r.due) r.status = "Paid";
+          else r.status = r.due === r.total ? "Due" : "Partial";
+        }
         orders.reverse();
       }
 
@@ -1009,7 +1016,7 @@
       function period(prefix) {
         let result = { sales: 0, gain: 0 };
         for (let r of orders)
-          if (!r.buy && !r.cancel && r.date.startsWith(prefix)) {
+          if (!r.buy && !r.cancel && r.total > 0 && r.date.startsWith(prefix)) {
             result.sales += r.total;
             result.gain += r.gain;
           }
@@ -1255,6 +1262,7 @@
         btn(label, fn + "('" + id + "')", c, i);
       const findOrder = (id) => orders.find((r) => r.id === id);
       function ledgerTable(sel, rows, limit) {
+        const statusColors = { "Price Pending": "amber", Paid: "green", Partial: "purple" };
         table(
           sel,
           rows,
@@ -1262,17 +1270,16 @@
           (r) => [
             badge(r.buy ? "↙ Buy" : "↗ Sell", r.buy ? "purple" : "green"),
             call(esc(r.name), "detail", r.id, "plain"),
-            fmt(r.q),
-            money(r.total),
+            r.q
+              ? fmt(r.q)
+              : '<small class="mut">No Robux</small>' +
+                (r.cancel ? "" : call("Edit", "editRobux", r.id, "plain")),
+            r.status === "Price Pending"
+              ? call("Set Price", "setPrice", r.id, "active")
+              : money(r.total),
             r.method,
-            badge(
-              r.status,
-              r.status === "Paid"
-                ? "green"
-                : r.status === "Partial"
-                  ? "purple"
-                  : "red",
-            ) + (r.due ? " " + money(r.due) : ""),
+            badge(r.status, statusColors[r.status] || "red") +
+              (r.due ? " " + money(r.due) : ""),
             r.date,
             "<div class=row>" +
               (r.due ? call("Settle due", "settle", r.id, "active") : "") +
@@ -1281,7 +1288,7 @@
                 : call(r.stage, "stage", r.id) +
                   call("Copy receipt", "receipt", r.id, "", "copy") +
                   " " +
-                  money(r.gain)) +
+                  (r.total ? money(r.gain) : "")) +
               call("Delete", "removeRecord", r.id, "plain red") +
               "</div>",
           ],
@@ -1356,8 +1363,8 @@
       const when = () => field("date", "Date", "date", date(), "max=" + date());
       const method = () => field("method", "Payment method", methods);
       const note = () => field("notes", "Notes", "text", "", "optional");
-      const qty = (k = "q", l = "Robux amount", v = "") =>
-        field(k, l, "number", v, "min=1 step=1 max=1000000000");
+      const qty = (k = "q", l = "Robux amount", v = "", optional = false) =>
+        num(k, l, v, (optional ? "optional min=0" : "min=1") + " step=1 max=1000000000");
       function modal(title, html, save, label = "Save", drawer = false) {
         revisionAtOpen = db.settings.revision;
         document.body.append($("#toast"));
@@ -1394,6 +1401,49 @@
       }
       const id = () => Date.now() + "-" + crypto.randomUUID();
       const base = (n) => round(+n * factor());
+      function setPrice(id) {
+        const sale = findOrder(id);
+        const f = modal(
+          "Set Price",
+          num("total", "Selling Price (" + unit() + ")", "", "min=0.01") +
+            field("method", "Payment method", methods, sale.method) +
+            field("status", "Payment status", statuses, sale.paymentStatus || "Paid") +
+            num("paid", "Paid amount (" + unit() + ")"),
+          (v) => commit((x) => {
+            const row = x.sales.find((r) => r.id === id);
+            const total = base(v.total);
+            check(total > 0, "Enter a positive price");
+            const paid = payment(v, total);
+            Object.assign(row, { total, paid, method: v.method });
+            delete row.paymentStatus;
+          }),
+        );
+        f.oninput = () => togglePaid(f.elements);
+        f.oninput();
+        f.elements.total.focus();
+      }
+      function editRobux(id) {
+        const sale = findOrder(id);
+        modal(
+          "Add Robux",
+          qty() + field("delivery", "Tax mode", delivery, sale.delivery),
+          (v) => commit((x) => {
+            const row = x.sales.find((r) => r.id === id);
+            Object.assign(row, { q: +v.q, delivery: v.delivery });
+          }),
+        );
+      }
+      function togglePaid(a) {
+        a.paid.disabled = a.status.value !== "Partial" || !+a.total.value;
+        a.paid.parentNode.hidden = a.paid.disabled;
+      }
+      function payment(v, total) {
+        if (!total || v.status === "Due") return 0;
+        if (v.status === "Paid") return total;
+        const paid = base(v.paid);
+        check(paid > 0 && paid < total, "Partial amount must be between zero and total");
+        return paid;
+      }
       function order(buy) {
         let names = [
           ...new Set(orders.filter((r) => r.buy === buy).map((r) => r.name)),
@@ -1408,8 +1458,8 @@
         ).join("");
         let f = modal(
           buy ? "Buy Robux" : "Sell Robux",
-          qty("q", "Robux Amount (R$)") +
-            num("total", (buy ? "Total Cost" : "Selling Price") + " (" + unit() + ")") +
+          qty("q", "Robux Amount (R$)", "", !buy) +
+            num("total", (buy ? "Total Cost" : "Selling Price") + " (" + unit() + ")", "", buy ? "" : "optional") +
             '<small class="wide" id="quote" aria-live="polite"></small>' +
             (buy ? "" : `<div class="wide" role="radiogroup" aria-label="Tax Mode">
               <small>Tax Mode</small><div class="tax-pills">${pills}</div></div>`) +
@@ -1428,18 +1478,11 @@
             (buy ? "" : field("stage", "Order status", stages, "Delivered")) +
             when() + (buy ? "" : note()) + "</div></details>",
           (v) => {
-            let total = base(v.total),
-              paid =
-                v.status === "Paid"
-                  ? total
-                  : v.status === "Due"
-                    ? 0
-                    : base(v.paid);
-            check(total > 0, "Enter a positive amount");
-            check(
-              v.status !== "Partial" || (paid > 0 && paid < total),
-              "Partial amount must be between zero and total",
-            );
+            const total = base(v.total);
+            check(total > 0 || (!buy && +v.q > 0),
+              buy ? "Enter a positive amount" : "Enter Robux or a selling price");
+            const paid = payment(v, total);
+            if (!total) v.paymentStatus = v.status;
             v.name = v.name.trim() || (buy ? "Unknown supplier" : "Walk-in customer");
             if (buy) v.notes = "";
             else v.username = v.name.replace(/^@/, "").trim() || "Guest";
@@ -1457,22 +1500,32 @@
           buy ? "Record purchase" : "Record sale",
         );
         let a = f.elements;
-        function update() {
-          const q = +a.q.value, price = +a.total.value;
+        let manualPrice = false;
+        function update(event) {
+          const q = +a.q.value;
+          if (event?.target === a.total) manualPrice = true;
+          if (!buy && event?.target === a.q && !manualPrice && db.settings.sellRate > 0)
+            a.total.value = q ? round(q * db.settings.sellRate / (1000 * factor())) : "";
+          const price = +a.total.value;
           const quote = f.querySelector("#quote");
-          a.paid.disabled = a.status.value !== "Partial";
-          a.paid.parentNode.hidden = a.paid.disabled;
+          togglePaid(a);
           if (buy) {
             quote.textContent = "Rate per 1k • " +
               (q > 0 && price > 0 ? unit() + fmt(price * 1000 / q) : "—");
             return;
           }
           const mode = a.delivery.value, used = tax(q, mode);
-          const gain = base(price) - (stock ? value * used / stock : 0);
           const shortage = used > stock;
-          const ready = q > 0 && price > 0 && !shortage;
-          quote.className = "wide " + (shortage || (ready && gain < 0) ? "red" : "green");
-          quote.textContent = "Estimated net profit • " + (ready ? money(gain) : "—");
+          if (!price) {
+            quote.className = "wide " + (shortage ? "red" : q ? "amber" : "mut");
+            quote.textContent = q ? "Price Pending" : "Enter Robux, a selling price, or both.";
+          } else {
+            const gain = shortage ? null : base(price) - (used ? value * used / stock : 0);
+            quote.className = "wide " + (shortage || gain < 0 ? "red" : "green");
+            quote.textContent = "Estimated net profit • " + (shortage ? "—" : money(gain));
+            if (!q) quote.textContent += " · No Robux";
+            else if (!manualPrice) quote.textContent += " · Suggested price (edit or clear)";
+          }
           if (q > 0) {
             quote.textContent += (mode === delivery[1] ? " · Gamepass price R$ " : " · Stock R$ ") +
               fmt(used) + " · Receives R$ " + fmt(net(q, mode));
@@ -1570,7 +1623,7 @@
                 ? tax(r.q, r.delivery)
                 : "N/A"),
             "Receives: " + net(r.q, r.delivery),
-            "Total: " + money(r.total),
+            "Total: " + (r.total ? money(r.total) : r.status),
             "Paid: " +
               money(r.cancel ? 0 : r.total - r.due) +
               " • Due: " +
@@ -1677,6 +1730,8 @@
             db.settings.currency,
           ) +
           num("rate", "BDT per USD", db.settings.rate) +
+          num("sellRate", "Default Sell Rate (per 1,000 R$) · " + unit(),
+            db.settings.sellRate ? round(db.settings.sellRate / factor()) : "", "optional") +
           "<button class=primary>Save preferences</button>" +
           btn("Switch theme", "theme()", "", "sun") +
           '</form></section><section class="box gap"><h2>Cloud sync</h2><p>' +
@@ -1699,6 +1754,10 @@
           commit((x) =>
             Object.assign(x.settings, {
               rate: +a.rate.value,
+              // Keep the original BDT amount when the displayed USD rate is rounded.
+              sellRate: a.sellRate.value === a.sellRate.defaultValue
+                ? (db.settings.sellRate ?? 0)
+                : base(a.sellRate.value),
               currency: a.currency.value,
             }),
           );
@@ -1740,6 +1799,7 @@
           if (confirm("Replace this ledger with the backup?"))
             await commit((d) => {
               for (let t of tables) d[t] = x[t];
+              d.settings.sellRate = x.settings.sellRate ?? 0;
               d.settings.rate = x.settings.rate;
               d.settings.currency = x.settings.currency;
             });

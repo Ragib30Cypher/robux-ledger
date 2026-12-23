@@ -1459,7 +1459,9 @@
         let f = modal(
           buy ? "Buy Robux" : "Sell Robux",
           qty("q", "Robux Amount (R$)", "", !buy) +
-            num("total", (buy ? "Total Cost" : "Selling Price") + " (" + unit() + ")", "", buy ? "" : "optional") +
+            (buy
+              ? num("total", "Total Cost (" + unit() + ")")
+              : num("total", "Selling Price (" + unit() + ")", "", "optional")) +
             '<small class="wide" id="quote" aria-live="polite"></small>' +
             (buy ? "" : `<div class="wide" role="radiogroup" aria-label="Tax Mode">
               <small>Tax Mode</small><div class="tax-pills">${pills}</div></div>`) +
@@ -1478,9 +1480,21 @@
             (buy ? "" : field("stage", "Order status", stages, "Delivered")) +
             when() + (buy ? "" : note()) + "</div></details>",
           (v) => {
-            const total = base(v.total);
-            check(total > 0 || (!buy && +v.q > 0),
-              buy ? "Enter a positive amount" : "Enter Robux or a selling price");
+            const q = Number(v.q || 0);
+            const total = base(v.total || 0);
+            if (buy) {
+              check(total > 0, "Enter a positive amount");
+            } else {
+              check(!a.q.validity.badInput && Number.isSafeInteger(q) && q >= 0,
+                "Enter a whole, non-negative Robux amount");
+              check(!a.total.validity.badInput && !a.total.validity.stepMismatch && +v.total >= 0,
+                "Enter a non-negative price with up to two decimal places");
+              if (!q && !total) {
+                alert("Enter a Robux amount or a selling price.");
+                a.q.focus();
+                return;
+              }
+            }
             const paid = payment(v, total);
             if (!total) v.paymentStatus = v.status;
             v.name = v.name.trim() || (buy ? "Unknown supplier" : "Walk-in customer");
@@ -1490,7 +1504,7 @@
             return commit((x) =>
               x[buy ? "purchases" : "sales"].push({
                 ...v,
-                q: +v.q,
+                q,
                 id: id(),
                 paid,
                 total,
@@ -1499,7 +1513,9 @@
           },
           buy ? "Record purchase" : "Record sale",
         );
-        let a = f.elements;
+        // A sale requires either field, which HTML required cannot express.
+        f.noValidate = !buy;
+        const a = f.elements;
         let manualPrice = false;
         function update(event) {
           const q = +a.q.value;

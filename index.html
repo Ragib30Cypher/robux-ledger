@@ -1,0 +1,1943 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>RobuxLedger</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    if (!window.lucide)
+      document.write(
+        '<script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"><\/script>',
+      );
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      --bg: #09090b;
+      --card: #18181b;
+      --line: #2b2b32;
+      --ink: #fafafa;
+      --mut: #a1a1aa;
+      --green: #38dfaa;
+      --red: #fb7185;
+      --purple: #a99aff;
+      color-scheme: dark;
+      background: var(--bg);
+      color: var(--ink);
+      font:
+        14px/1.5 Inter,
+        Arial,
+        sans-serif;
+    }
+    body.light {
+      color-scheme: light;
+      --bg: #f5f6fa;
+      --card: white;
+      --line: #dddfe8;
+      --ink: #171721;
+      --mut: #606070;
+      --green: #057856;
+      --red: #be2349;
+      --purple: #6745d5;
+    }
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+      color: inherit;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 9px 12px;
+      min-width: 0;
+    }
+    button,
+    .row,
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    button {
+      cursor: pointer;
+      justify-content: center;
+      background: var(--card);
+      font-weight: 550;
+      white-space: nowrap;
+    }
+    button:hover {
+      filter: brightness(1.22);
+      border-color: var(--purple);
+    }
+    svg {
+      width: 18px;
+      height: 18px;
+      flex: none;
+    }
+    .primary {
+      background: #7957ed;
+      color: white;
+      border-color: #9476ff;
+    }
+    .plain,
+    aside button,
+    nav button {
+      background: none;
+      border: 0;
+      color: var(--mut);
+    }
+    .active {
+      background: #8561ff24 !important;
+      color: var(--purple) !important;
+    }
+    aside,
+    nav {
+      position: fixed;
+      background: color-mix(in srgb, var(--card) 50%, var(--bg));
+      z-index: 5;
+    }
+    aside {
+      inset: 0 auto 0 0;
+      width: 222px;
+      border-right: 1px solid var(--line);
+      padding: 24px 15px;
+      display: flex;
+      flex-direction: column;
+      overflow: auto;
+    }
+    aside button {
+      justify-content: start;
+      gap: 13px;
+      width: 100%;
+      padding: 12px;
+      margin: 2px 0;
+    }
+    .brand {
+      font-size: 20px;
+      letter-spacing: -0.7px;
+      font-weight: 750;
+      padding: 0 9px 24px;
+    }
+    .logo {
+      background: linear-gradient(140deg, #ad92ff, #673deb);
+      border-radius: 7px;
+      width: 29px;
+      height: 29px;
+      transform: rotate(14deg);
+      display: grid;
+      place-items: center;
+    }
+    .logo:after {
+      content: "";
+      background: #161522;
+      width: 10px;
+      height: 10px;
+      border-radius: 1px;
+    }
+    small,
+    p,
+    label,
+    .mut {
+      color: var(--mut);
+    }
+    small {
+      font-size: 12px;
+    }
+    aside small,
+    th {
+      text-transform: uppercase;
+      letter-spacing: 1.3px;
+      font-weight: 600;
+      font-size: 10px;
+      padding: 20px 12px 8px;
+    }
+    main {
+      margin-left: 222px;
+      padding: 0 3vw 50px;
+    }
+    header,
+    .between {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    header {
+      height: 73px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 27px;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -1px;
+    }
+    h2 {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.3px;
+    }
+    .grid,
+    .fields {
+      display: grid;
+      gap: 16px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .cards {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      margin: 24px 0 18px;
+    }
+    .charts {
+      grid-template-columns: 1.85fr 1fr;
+      margin-bottom: 18px;
+    }
+    .box,
+    dialog {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      padding: 20px;
+      min-width: 0;
+      color: inherit;
+    }
+    .big {
+      font-size: clamp(21px, 1.9vw, 34px);
+      font-weight: 650;
+      letter-spacing: -0.8px;
+      margin: 12px 0 4px;
+    }
+    .green {
+      color: var(--green);
+    }
+    .red {
+      color: var(--red);
+    }
+    .purple {
+      color: var(--purple);
+    }
+    .blue {
+      color: #60a5fa;
+    }
+    .tile,
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px;
+      border-radius: 10px;
+      background: color-mix(in srgb, currentColor 11%, transparent);
+    }
+    .badge {
+      font-size: 12px;
+      padding: 4px 9px;
+      border-radius: 20px;
+    }
+    .chart {
+      height: 222px;
+      position: relative;
+      margin-top: 18px;
+    }
+    .dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 6px;
+    }
+    .scroll {
+      overflow: auto;
+      max-width: 100%;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      white-space: nowrap;
+      text-align: left;
+    }
+    th,
+    td {
+      padding: 13px 9px;
+      border-bottom: 1px solid var(--line);
+    }
+    th {
+      color: var(--mut);
+    }
+    td button,
+    .compact button,
+    .compact select,
+    .compact input {
+      font-size: 12px;
+      padding: 6px 9px;
+    }
+    .filters {
+      display: flex;
+      gap: 7px;
+      flex-wrap: wrap;
+      margin: 15px 0 4px;
+    }
+    .filters input {
+      flex: 1;
+    }
+    .fields {
+      margin: 18px 0;
+    }
+    .fields > * {
+      min-width: 0;
+    }
+    label {
+      font-size: 13px;
+      display: block;
+    }
+    label :is(input, select, textarea) {
+      display: block;
+      width: 100%;
+      margin-top: 5px;
+      color: var(--ink);
+      font-size: 14px;
+    }
+    .wide {
+      grid-column: 1/-1;
+    }
+    dialog {
+      margin: auto;
+      width: min(560px, 96vw);
+      max-height: 94dvh;
+      overflow: auto;
+    }
+    dialog::backdrop,
+    #shade {
+      background: #0009;
+      backdrop-filter: blur(3px);
+    }
+    dialog.drawer {
+      margin: 0 0 0 auto;
+      height: 100dvh;
+      max-height: none;
+      width: min(850px, 100vw);
+    }
+    #toast {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #ede9ff;
+      color: #241949;
+      z-index: 20;
+      padding: 12px 20px;
+      border-radius: 12px;
+      box-shadow: 0 4px 22px #0004;
+    }
+    nav,
+    .mobile,
+    [hidden],
+    #toast:empty {
+      display: none !important;
+    }
+    .wrap {
+      flex-wrap: wrap;
+    }
+    .gap {
+      margin-top: 18px;
+    }
+    @media (max-width: 1180px) {
+      .cards {
+        grid-template-columns: 1fr 1fr;
+      }
+      .charts {
+        grid-template-columns: 1.5fr 1fr;
+      }
+    }
+    @media (max-width: 960px) {
+      aside {
+        display: none;
+      }
+      aside.open {
+        display: flex;
+      }
+      #shade {
+        position: fixed;
+        inset: 0;
+        z-index: 4;
+      }
+      main {
+        margin: 0;
+        padding: 0 16px 100px;
+      }
+      .mobile,
+      nav {
+        display: flex !important;
+      }
+      nav {
+        inset: auto 0 0;
+        justify-content: space-around;
+        border-top: 1px solid var(--line);
+        padding: 6px 0 calc(6px + env(safe-area-inset-bottom));
+      }
+      nav button {
+        flex-direction: column;
+        gap: 3px;
+        font-size: 11px;
+      }
+      .desktop {
+        display: none;
+      }
+    }
+    @media (max-width: 720px) {
+      .charts {
+        grid-template-columns: 100%;
+      }
+      .box {
+        padding: 14px;
+      }
+      .grid,
+      .fields {
+        gap: 10px;
+      }
+      .cards .box {
+        padding: 12px;
+        font-size: 12px;
+      }
+      .cards small {
+        font-size: 11px;
+      }
+      .tile {
+        padding: 5px;
+      }
+      .big {
+        font-size: 19px;
+        overflow-wrap: anywhere;
+      }
+      .fields {
+        grid-template-columns: 100%;
+      }
+      header {
+        height: 64px;
+        margin-bottom: 18px;
+      }
+      h1 {
+        font-size: 24px;
+      }
+      .filters input {
+        max-width: 100%;
+      }
+      .row {
+        gap: 6px;
+      }
+      .chart {
+        height: 200px;
+      }
+      .cards {
+        margin: 16px 0;
+      }
+      .brand {
+        font-size: 18px;
+      }
+    }
+  </style>
+  <body>
+    <div id="shade" hidden onclick="menu(false)"></div>
+    <aside></aside>
+    <main></main>
+    <nav></nav>
+    <dialog></dialog>
+    <div role="status" id="toast"></div>
+    <script>
+      const SUPABASE_URL = "",
+        SUPABASE_ANON_KEY = "";
+      const $ = (s) => document.querySelector(s),
+        dlg = $("dialog"),
+        ls = localStorage;
+      const methods = [
+          "bKash",
+          "Nagad",
+          "Rocket",
+          "Bank",
+          "Binance/USDT",
+          "Cash",
+        ],
+        delivery = [
+          "Group Payout",
+          "Gamepass (Tax Covered)",
+          "Gamepass (Not Covered)",
+          "Gift Card",
+          "Direct/Other",
+        ],
+        stages = ["Delivered", "Pending", "5-Day Robux Pending", "Cancelled"],
+        statuses = ["Paid", "Partial", "Due"],
+        sources = ["Group Funds", "Account Stock", "Gift Card", "Gamepass"];
+      const pages = [
+          "Dashboard",
+          "Buy Robux",
+          "Sell Robux",
+          "Due Tracker",
+          "Wallets",
+          "Expenses",
+          "Calculator",
+          "Settings",
+        ],
+        symbols = [
+          "layout-dashboard",
+          "arrow-down-left",
+          "arrow-up-right",
+          "book-open",
+          "wallet",
+          "receipt",
+          "calculator",
+          "settings",
+        ];
+      const tables = [
+        "purchases",
+        "sales",
+        "due_payments",
+        "expenses",
+        "wallets",
+      ];
+      const empty = () => ({
+        settings: { rate: 122, currency: "BDT", revision: 0 },
+        ...Object.fromEntries(tables.map((t) => [t, []])),
+      });
+      const date = (n = 0) => {
+        let d = new Date();
+        d.setDate(d.getDate() + n);
+        return new Date(+d - d.getTimezoneOffset() * 60000)
+          .toISOString()
+          .slice(0, 10);
+      };
+      const esc = (x) =>
+        String(x ?? "")
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll('"', "&quot;")
+          .replaceAll(">", "&gt;");
+      const fmt = (n) =>
+          n.toLocaleString("en-US", { maximumFractionDigits: 2 }),
+        round = (n) => Math.round(n * 100) / 100;
+      let db = empty(),
+        user = null,
+        client,
+        channel,
+        page = 0,
+        days = 7,
+        supplier = false,
+        charts = [],
+        busy = false,
+        timer,
+        stock,
+        value,
+        orders,
+        balances,
+        profit,
+        expenses,
+        revenue;
+      const usd = () => db.settings.currency === "USD",
+        factor = () => (usd() ? db.settings.rate : 1),
+        unit = () => (usd() ? "$" : "৳"),
+        money = (n) => unit() + fmt(round(n / factor()));
+      const glyphs = {
+        "layout-dashboard": "▦",
+        "arrow-down-left": "↙",
+        "arrow-up-right": "↗",
+        "book-open": "▤",
+        wallet: "▣",
+        receipt: "▧",
+        calculator: "⊞",
+        settings: "⚙",
+        cloud: "☁",
+        sun: "☀",
+        moon: "☾",
+        menu: "☰",
+        x: "✕",
+        box: "◇",
+        "trending-up": "↗",
+        banknote: "৳",
+        clock: "◷",
+        database: "◉",
+      };
+      const icon = (i) =>
+          !window.lucide
+            ? "<span>" + (glyphs[i] || "") + "</span>"
+            : '<i data-lucide="' + i + '"></i>',
+        icons = () => window.lucide?.createIcons();
+      const btn = (s, f, c = "", i = "") =>
+        '<button type="button" class="' +
+        c +
+        '" onclick="' +
+        f +
+        '">' +
+        (i ? icon(i) : "") +
+        s +
+        "</button>";
+      const badge = (s, c = "green") =>
+        '<span class="badge ' + c + '">' + esc(s) + "</span>";
+      function toast(s) {
+        let t = $("#toast");
+        (dlg.open ? dlg : document.body).append(t);
+        t.textContent = s;
+        clearTimeout(timer);
+        timer = setTimeout(() => (t.textContent = ""), 3500);
+      }
+      dlg.onclose = () => document.body.append($("#toast"));
+      function check(ok, msg = "Invalid record") {
+        if (!ok) throw Error(msg);
+      }
+      const tax = (q, m) => (m === delivery[1] ? Math.ceil((q * 10) / 7) : q),
+        net = (q, m) => (m === delivery[2] ? Math.floor((q * 7) / 10) : q);
+      function sample() {
+        let x = empty(),
+          i = 0;
+        function add(
+          t,
+          n,
+          name,
+          q,
+          total,
+          paid = total,
+          method = methods[i % 5],
+        ) {
+          x[t].push({
+            id: "0D" + String(++i).padStart(4, "0"),
+            date: date(n),
+            name,
+            q,
+            total,
+            paid,
+            method,
+            source: sources[0],
+            username: name.split(" ")[0] + "_rbx",
+            delivery: delivery[0],
+            stage: stages[0],
+          });
+        }
+        add("purchases", -31, "Nova Supply", 70000, 42000, 39000, "Bank");
+        for (let n = -29; n <= 0; n++) {
+          let q = [900, 1800, 1300, 2700, 2100, 3400, 1500, 2200][(n + 32) % 8];
+          add(
+            "sales",
+            n,
+            ["Arif Khan", "Nadia Rahman", "Tanvir Hasan", "Maya Islam"][-n % 4],
+            q,
+            q * 0.9,
+            n % 6 ? q * 0.9 : q * 0.5,
+            methods[[0, 1, 3, 0, 2, 1, 0, 5][-n % 8]],
+          );
+        }
+        add("purchases", -1, "Pixel Traders", 18000, 11160, 10000, "Nagad");
+        add("sales", 0, "Sami Ahmed", 2100, 1995, 1995, "bKash");
+        add("expenses", 0, "Cash-out fee", 0, 85, 85, "bKash");
+        x.wallets = methods.map((id) => ({
+          id,
+          total: id === "Bank" ? 50000 : 12000,
+        }));
+        return x;
+      }
+      function compute(x) {
+        let ids = new Set(),
+          s = x.settings;
+        const amount = (n) => Number.isFinite(n) && n >= 0 && n <= 1e12;
+        check(
+          amount(s.rate) && s.rate > 0 && ["BDT", "USD"].includes(s.currency),
+          "Invalid currency settings",
+        );
+        stock = value = profit = expenses = revenue = 0;
+        balances = Object.fromEntries(methods.map((m) => [m, 0]));
+        for (let t of tables)
+          for (let r of x[t]) {
+            check(
+              typeof r.id === "string" && amount(r.total) && !ids.has(r.id),
+            );
+            ids.add(r.id);
+            if (t === "wallets") {
+              check(methods.includes(r.id));
+              balances[r.id] = r.total;
+              continue;
+            }
+            check(
+              /^[a-zA-Z0-9-]+$/.test(r.id) &&
+                typeof r.id === "string" &&
+                /^\d{4}-\d\d-\d\d$/.test(r.date) &&
+                new Date(r.date).toISOString().slice(0, 10) === r.date &&
+                r.date <= date() &&
+                methods.includes(r.method) &&
+                r.total > 0,
+            );
+            if (t === "due_payments") continue;
+            check(typeof r.name === "string" && r.name.trim());
+            if (t === "expenses") {
+              expenses += r.total;
+              balances[r.method] -= r.total;
+              continue;
+            }
+            check(
+              Number.isSafeInteger(r.q) &&
+                r.q > 0 &&
+                r.q <= 1e9 &&
+                amount(r.paid) &&
+                r.paid <= r.total,
+            );
+            if (t === "sales")
+              check(
+                delivery.includes(r.delivery) &&
+                  stages.includes(r.stage) &&
+                  typeof r.username === "string" &&
+                  r.username.trim(),
+              );
+            else check(sources.includes(r.source));
+          }
+        orders = [
+          ...x.purchases.map((r) => ({ ...r, buy: true })),
+          ...x.sales.map((r) => ({ ...r, buy: false })),
+        ].sort(
+          (a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id),
+        );
+        let sales = new Map(x.sales.map((r) => [r.id, r]));
+        for (let r of orders) {
+          r.cancel = !r.buy && r.stage === "Cancelled";
+          r.due = r.cancel ? 0 : round(r.total - r.paid);
+          r.gain = 0;
+          if (r.cancel) {
+            sales.get(r.id).net_profit = 0;
+            continue;
+          }
+          balances[r.method] += r.buy ? -r.paid : r.paid;
+          if (r.buy) {
+            stock += r.q;
+            value += r.total;
+          } else {
+            let used = tax(r.q, r.delivery);
+            check(
+              used <= stock,
+              "Insufficient stock on " +
+                r.date +
+                " • " +
+                stock +
+                " available, " +
+                used +
+                " required",
+            );
+            let cost = (value * used) / stock;
+            stock -= used;
+            value = stock ? value - cost : 0;
+            sales.get(r.id).net_profit = r.gain = r.total - cost;
+            profit += r.gain;
+            revenue += r.total;
+          }
+        }
+        for (let p of x.due_payments) {
+          let r = orders.find((o) => o.id === p.ref);
+          check(
+            r && !r.cancel && p.total <= r.due && p.date >= r.date,
+            "Invalid settlement. Remove linked payments first.",
+          );
+          r.due = round(r.due - p.total);
+          balances[p.method] += r.buy ? -p.total : p.total;
+        }
+        for (let r of orders)
+          r.status = r.cancel
+            ? "Cancelled"
+            : !r.due
+              ? "Paid"
+              : r.due === r.total
+                ? "Due"
+                : "Partial";
+        orders.reverse();
+      }
+
+      function menu(show) {
+        $("aside").classList.toggle("open", show);
+        $("#shade").hidden = !show;
+      }
+      function go(i) {
+        page = i;
+        menu(false);
+        render();
+        scrollTo(0, 0);
+      }
+      function theme() {
+        ls.theme = document.body.classList.toggle("light") ? "light" : "dark";
+        render();
+      }
+      const action = (buy) =>
+        btn(
+          buy ? "Buy Robux" : "Sell Robux",
+          "order(" + buy + ")",
+          buy ? "" : "primary",
+          buy ? "arrow-down-left" : "arrow-up-right",
+        );
+      const tile = (i, c) =>
+        '<span class="tile ' + c + '">' + icon(i) + "</span>";
+      function card(title, i, c, n, sub = "") {
+        return (
+          '<div class="box"><div class="between mut">' +
+          title +
+          tile(i, c) +
+          '</div><div class="big ' +
+          c +
+          '">' +
+          n +
+          "</div><small>" +
+          sub +
+          "</small></div>"
+        );
+      }
+      function render() {
+        compute(db);
+        charts.forEach((c) => c.destroy());
+        charts = [];
+        let links = pages.map((p, i) =>
+          btn(p, "go(" + i + ")", page === i ? "active" : "", symbols[i]),
+        );
+        $("aside").innerHTML =
+          '<div class="brand"><span class="logo"></span>RobuxLedger</div><small>Workspace</small>' +
+          links.slice(0, 6).join("") +
+          "<small>Tools</small>" +
+          links.slice(6).join("") +
+          '<div style="margin-top:auto;padding-top:34px">' +
+          (user
+            ? '<p style="overflow-wrap:anywhere">' +
+              esc(user.email) +
+              "</p>" +
+              btn("Sign out", "logout()", "", "log-out")
+            : btn("Sign in to sync", "auth()", "", "cloud")) +
+          "</div>";
+        $("nav").innerHTML = ["Home", "Buy", "Sell", "Dues", "More"]
+          .map((p, i) =>
+            btn(
+              p,
+              i === 4 ? "menu(true)" : "go(" + i + ")",
+              page === i || (i === 4 && page >= 4) ? "active" : "",
+              i === 4 ? "menu" : symbols[i],
+            ),
+          )
+          .join("");
+        $("main").innerHTML =
+          "<header><div class=row>" +
+          btn("", "menu(true)", "mobile plain", "menu") +
+          '<span class="desktop mut">Workspace &nbsp; / &nbsp;</span><b>' +
+          pages[page] +
+          '</b></div><div class="row compact">' +
+          (user
+            ? badge("Cloud")
+            : btn("Demo mode", "auth()", "active", "database")) +
+          btn(db.settings.currency, "currency()") +
+          btn("", "theme()", "plain", ls.theme === "light" ? "moon" : "sun") +
+          "</div></header><div id=view></div>";
+        let title = (name, sub, actions = "") =>
+          "<div class=between><div><h1>" +
+          name +
+          "</h1><p>" +
+          sub +
+          "</p></div><div class=row>" +
+          actions +
+          "</div></div>";
+        let list = '<section class="box gap" id=list></section>';
+        let view = $("#view");
+        if (!page) {
+          let due = (b) =>
+            orders.reduce((a, r) => a + (r.buy === b ? r.due : 0), 0);
+          view.innerHTML =
+            title(
+              "Overview",
+              new Date().toLocaleDateString("en-US", {
+                weekday: "long",
+                month: "long",
+                day: "numeric",
+                year: "numeric",
+              }),
+              action(true) + action(false),
+            ) +
+            '<div class="grid cards">' +
+            card(
+              "Available stock",
+              "box",
+              "green",
+              "R$ " + fmt(stock),
+              "Stock value &nbsp; " + money(value),
+            ) +
+            card(
+              "Today’s profit",
+              "trending-up",
+              period(date()).gain < 0 ? "red" : "green",
+              money(period(date()).gain),
+              "This month &nbsp; " + money(period(date().slice(0, 7)).gain),
+            ) +
+            card(
+              "Total revenue",
+              "banknote",
+              "purple",
+              money(revenue),
+              "All-time sales",
+            ) +
+            card(
+              "Receivable",
+              "clock",
+              "red",
+              money(due(false)),
+              "Payable &nbsp; " + money(due(true)),
+            ) +
+            "</div>" +
+            '<div class="grid charts"><section class=box><div class="between compact"><h2>Revenue vs. net profit</h2><select onchange="days=+this.value;render()"><option value=7>Last 7 days</option><option value=30 ' +
+            (days === 30 ? "selected" : "") +
+            '>Last 30 days</option></select></div><div class="row mut"><small><i class=dot style="background:#977aff"></i>Revenue</small><small><i class=dot style="background:#34d399"></i>Net profit</small></div><div class=chart><canvas id=line></canvas></div></section><section class=box><h2>Payment methods</h2><small>All-time sales collected</small><div id=distribution class="row" style="height:230px;justify-content:space-around"></div></section></div><section class=box><div class=between><h2>Recent activity</h2><small>True net profit &nbsp; <b class=green>' +
+            money(profit - expenses) +
+            "</b></small></div><div id=list></div></section>";
+          graphs();
+          ledgerTable("#list", orders, 6);
+        } else if (page <= 3) {
+          view.innerHTML =
+            title(
+              pages[page],
+              page === 1
+                ? "Average cost per 1,000 • " +
+                    money(stock ? (value * 1000) / stock : 0)
+                : page === 2
+                  ? "Available • R$ " + fmt(stock)
+                  : "Baki Khata",
+              page < 3 ? action(page === 1) : "",
+            ) +
+            (page === 3
+              ? '<div class="row gap compact">' +
+                btn(
+                  "Customers · Receivable",
+                  "supplier=false;render()",
+                  supplier ? "" : "active",
+                ) +
+                btn(
+                  "Suppliers · Payable",
+                  "supplier=true;render()",
+                  supplier ? "active" : "",
+                ) +
+                "</div>"
+              : "") +
+            list +
+            (page === 3
+              ? '<section class="box gap"><h2>Payments</h2><div id=payments></div></section>'
+              : "");
+          let rows = orders.filter((r) =>
+            page === 3 ? r.buy === supplier : r.buy === (page === 1),
+          );
+          ledgerTable(
+            "#list",
+            rows.filter((r) => page !== 3 || r.due),
+          );
+          if (page === 3)
+            cashTable(
+              "#payments",
+              db.due_payments.filter((p) => rows.some((r) => r.id === p.ref)),
+            );
+        } else if (page === 4)
+          view.innerHTML =
+            title(
+              "Wallets",
+              "Balances include all payments and expenses.",
+              btn("Opening balances", "opening()", "primary", "pencil"),
+            ) +
+            '<div class="grid cards">' +
+            methods
+              .map((m) =>
+                card(
+                  m,
+                  "wallet",
+                  balances[m] < 0 ? "red" : "green",
+                  money(balances[m]),
+                ),
+              )
+              .join("") +
+            "</div>";
+        else if (page === 5) {
+          view.innerHTML =
+            title(
+              "Expenses",
+              "Gross profit " +
+                money(profit) +
+                " − expenses " +
+                money(expenses) +
+                " = net " +
+                money(profit - expenses),
+              btn("Add expense", "expense()", "primary", "plus"),
+            ) + list;
+          cashTable("#list", db.expenses);
+        } else if (page === 6) calculator();
+        else settings();
+        icons();
+      }
+      function period(prefix) {
+        let result = { sales: 0, gain: 0 };
+        for (let r of orders)
+          if (!r.buy && !r.cancel && r.date.startsWith(prefix)) {
+            result.sales += r.total;
+            result.gain += r.gain;
+          }
+        for (let r of db.expenses)
+          if (r.date.startsWith(prefix)) result.gain -= r.total;
+        return result;
+      }
+      function graphs() {
+        let dates = Array.from({ length: days }, (_, i) => date(i - days + 1)),
+          stats = dates.map(period);
+        let amounts = methods.map((m) =>
+          orders
+            .filter((r) => !r.buy && !r.cancel && r.method === m)
+            .reduce(
+              (a, r) =>
+                a +
+                r.paid +
+                db.due_payments
+                  .filter((p) => p.ref === r.id && p.method === m)
+                  .reduce((v, p) => v + p.total, 0),
+              0,
+            ),
+        );
+        // Include settlements made with a different method.
+        db.due_payments.forEach((p) => {
+          if (
+            orders.some(
+              (r) => !r.buy && r.id === p.ref && r.method !== p.method,
+            )
+          )
+            amounts[methods.indexOf(p.method)] += p.total;
+        });
+        let sum = amounts.reduce((a, b) => a + b),
+          colors = [
+            "#9676ff",
+            "#34d399",
+            "#60a5fa",
+            "#fbbf24",
+            "#fb7185",
+            "#22d3ee",
+          ];
+        $("#distribution").innerHTML = sum
+          ? '<div style="position:relative;width:49%;aspect-ratio:1"><canvas id=pie></canvas><div style="position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none"><small>Collected</small><b>' +
+            unit() +
+            compact(sum / factor()) +
+            '</b></div></div><div style="width:48%;font-size:12px">' +
+            methods
+              .map((m, i) =>
+                amounts[i]
+                  ? '<div class=between style="margin:9px 0"><span><i class=dot style="background:' +
+                    colors[i] +
+                    '"></i>' +
+                    m +
+                    "</span><b>" +
+                    fmt(Math.round((amounts[i] * 100) / sum)) +
+                    "%</b></div>"
+                  : "",
+              )
+              .join("") +
+            "</div>"
+          : "No payments yet";
+        function compact(n) {
+          return Intl.NumberFormat("en", { notation: "compact" }).format(n);
+        }
+        if (!window.Chart) {
+          let max = Math.max(1, ...stats.map((s) => s.sales)),
+            min = Math.min(0, ...stats.map((s) => s.gain));
+          let lines = ["sales", "gain"]
+            .map(
+              (k, j) =>
+                '<polyline fill="none" vector-effect="non-scaling-stroke" stroke-width="3" stroke="' +
+                colors[j] +
+                '" points="' +
+                stats
+                  .map(
+                    (s, i) =>
+                      (i * 590) / (days - 1) +
+                      "," +
+                      ((max - s[k]) * 185) / (max - min),
+                  )
+                  .join(" ") +
+                '"/>',
+            )
+            .join("");
+          $("#line").parentNode.innerHTML =
+            '<svg style="width:100%;height:88%;background:repeating-linear-gradient(#8882 0 1px, transparent 1px 25%)" viewBox="-5 -5 600 195" preserveAspectRatio="none">' +
+            lines +
+            "</svg><small class=between>" +
+            dates
+              .filter((_, i) => i % Math.ceil(days / 7) === 0)
+              .map((d) => "<span>" + d.slice(5) + "</span>")
+              .join("") +
+            "</small>";
+          if (sum) {
+            let start = 0;
+            let stops = amounts
+              .map(
+                (v, i) =>
+                  colors[i] +
+                  " " +
+                  start +
+                  "% " +
+                  (start += (100 * v) / sum) +
+                  "%",
+              )
+              .join(",");
+            $("#pie").outerHTML =
+              '<div style="width:100%;aspect-ratio:1;background:conic-gradient(' +
+              stops +
+              ');border-radius:50%;mask:radial-gradient(transparent 52%,black 53%)"></div>';
+          }
+          return;
+        }
+        let plugins = {
+          legend: { display: false },
+          tooltip: {
+            callbacks: { label: (c) => c.label + " " + money(c.raw) },
+          },
+        };
+        if (sum)
+          charts.push(
+            new Chart($("#pie"), {
+              type: "doughnut",
+              data: {
+                labels: methods,
+                datasets: [
+                  {
+                    data: amounts,
+                    backgroundColor: colors,
+                    borderWidth: 0,
+                    spacing: 3,
+                  },
+                ],
+              },
+              options: { cutout: "76%", plugins },
+            }),
+          );
+        let ctx = $("#line").getContext("2d");
+        charts.push(
+          new Chart(ctx, {
+            type: "line",
+            data: {
+              labels: dates.map((d) =>
+                new Date(d + "T12:00").toLocaleDateString("en-US", {
+                  month: "short",
+                  day: "numeric",
+                }),
+              ),
+              datasets: ["sales", "gain"].map((k, i) => {
+                let g = ctx.createLinearGradient(0, 0, 0, 215);
+                g.addColorStop(0, colors[i] + "66");
+                g.addColorStop(1, colors[i] + "00");
+                return {
+                  label: i ? "Net profit" : "Revenue",
+                  data: stats.map((r) => r[k]),
+                  fill: true,
+                  backgroundColor: g,
+                  borderColor: colors[i],
+                  borderWidth: 2.5,
+                  tension: 0.35,
+                  pointRadius: days === 7 ? 3 : 0,
+                  pointBackgroundColor: colors[i],
+                };
+              }),
+            },
+            options: {
+              maintainAspectRatio: false,
+              interaction: { mode: "index", intersect: false },
+              plugins: {
+                legend: plugins.legend,
+                tooltip: {
+                  callbacks: {
+                    label: (c) => c.dataset.label + " " + money(c.raw),
+                  },
+                },
+              },
+              scales: {
+                x: {
+                  grid: { display: false },
+                  ticks: { maxTicksLimit: 7, color: "#92929e", maxRotation: 0 },
+                },
+                y: {
+                  beginAtZero: true,
+                  grid: { color: "#8882" },
+                  ticks: {
+                    maxTicksLimit: 6,
+                    color: "#92929e",
+                    callback: (n) => unit() + compact(n / factor()),
+                  },
+                },
+              },
+            },
+          }),
+        );
+      }
+      function table(sel, rows, head, row, limit) {
+        let root = $(sel);
+        root.innerHTML =
+          '<div class="filters compact"><input type=search placeholder="Search transactions…" aria-label="Search"><input type=date title="From"><input type=date title="Through"><select aria-label="Status"><option value="">All statuses</option>' +
+          [...new Set(rows.flatMap((r) => [r.status, r.stage]).filter(Boolean))]
+            .map((s) => "<option>" + esc(s) + "</option>")
+            .join("") +
+          "</select></div><div class=scroll></div>";
+        let [q, a, b, s] = root.firstChild.children;
+        function draw() {
+          let list = rows
+            .filter(
+              (r) =>
+                (!a.value || r.date >= a.value) &&
+                (!b.value || r.date <= b.value) &&
+                (!s.value || [r.status, r.stage].includes(s.value)) &&
+                Object.values(r)
+                  .join(" ")
+                  .toLowerCase()
+                  .includes(q.value.toLowerCase()),
+            )
+            .slice(0, limit);
+          root.lastChild.innerHTML =
+            "<table><thead><tr>" +
+            head
+              .split("|")
+              .map((h) => "<th>" + h + "</th>")
+              .join("") +
+            "</tr></thead><tbody>" +
+            list
+              .map(
+                (r) =>
+                  "<tr>" +
+                  row(r)
+                    .map((v) => "<td>" + v + "</td>")
+                    .join("") +
+                  "</tr>",
+              )
+              .join("") +
+            "</tbody></table>" +
+            (!list.length ? "<p class=gap>No matching records</p>" : "");
+          icons();
+        }
+        root.firstChild.oninput = draw;
+        draw();
+      }
+      const call = (label, fn, id, c = "", i = "") =>
+        btn(label, fn + "('" + id + "')", c, i);
+      const findOrder = (id) => orders.find((r) => r.id === id);
+      function ledgerTable(sel, rows, limit) {
+        table(
+          sel,
+          rows,
+          "Type|Name|Robux|Amount|Payment|Status|Date|Actions",
+          (r) => [
+            badge(r.buy ? "↙ Buy" : "↗ Sell", r.buy ? "purple" : "green"),
+            call(esc(r.name), "detail", r.id, "plain"),
+            fmt(r.q),
+            money(r.total),
+            r.method,
+            badge(
+              r.status,
+              r.status === "Paid"
+                ? "green"
+                : r.status === "Partial"
+                  ? "purple"
+                  : "red",
+            ) + (r.due ? " " + money(r.due) : ""),
+            r.date,
+            "<div class=row>" +
+              (r.due ? call("Settle due", "settle", r.id, "active") : "") +
+              (r.buy
+                ? esc(r.source)
+                : call(r.stage, "stage", r.id) +
+                  call("Copy receipt", "receipt", r.id, "", "copy") +
+                  " " +
+                  money(r.gain)) +
+              call("Delete", "removeRecord", r.id, "plain red") +
+              "</div>",
+          ],
+          limit,
+        );
+      }
+      function cashTable(sel, rows) {
+        table(
+          sel,
+          rows
+            .map((r) => ({
+              ...r,
+              name: r.ref ? findOrder(r.ref).name : r.name,
+              status: "Paid",
+            }))
+            .sort((a, b) => b.date.localeCompare(a.date)),
+          "Date|Name|Amount|Wallet|Status|Actions",
+          (r) => [
+            r.date,
+            esc(r.name),
+            money(r.total),
+            r.method,
+            badge("Paid"),
+            call("Delete", "removeRecord", r.id, "plain red"),
+          ],
+        );
+      }
+
+      function field(k, label, type = "text", val = "", extra = "") {
+        let attr =
+          ' name="' +
+          k +
+          '" ' +
+          (extra.includes("optional") ? "" : "required ") +
+          extra;
+        return (
+          "<label>" +
+          label +
+          (Array.isArray(type)
+            ? "<select" +
+              attr +
+              ">" +
+              type
+                .map(
+                  (s) =>
+                    "<option " +
+                    (s === val ? "selected" : "") +
+                    ">" +
+                    esc(s) +
+                    "</option>",
+                )
+                .join("") +
+              "</select>"
+            : '<input type="' +
+              type +
+              '" value="' +
+              esc(val) +
+              '" ' +
+              attr +
+              (type === "number"
+                ? " " +
+                  (extra.includes("min=") ? "" : " min=0") +
+                  (extra.includes("step=") ? "" : " step=0.01") +
+                  (extra.includes("max=") ? "" : " max=1000000000000") +
+                  ""
+                : " " + (extra.includes("maxlength") ? "" : "maxlength=180")) +
+              ">") +
+          "</label>"
+        );
+      }
+      const num = (k, label, v = "", e = "") => field(k, label, "number", v, e);
+      const when = () => field("date", "Date", "date", date(), "max=" + date());
+      const method = () => field("method", "Payment method", methods);
+      const note = () => field("notes", "Notes", "text", "", "optional");
+      const qty = (k = "q", l = "Robux amount", v = "") =>
+        field(k, l, "number", v, "min=1 step=1 max=1000000000");
+      function modal(title, html, save, label = "Save", drawer = false) {
+        revisionAtOpen = db.settings.revision;
+        document.body.append($("#toast"));
+        dlg.className = drawer ? "drawer" : "";
+        dlg.innerHTML =
+          "<div class=between><h2>" +
+          title +
+          "</h2>" +
+          btn("", "dlg.close()", "plain", "x") +
+          "</div><form><div class=fields>" +
+          html +
+          "</div>" +
+          (save
+            ? '<button class=primary style="width:100%">' + label + "</button>"
+            : "") +
+          "</form>";
+        let f = $("dialog form");
+        f.onsubmit = async (e) => {
+          e.preventDefault();
+          if (!save || busy) return;
+          let b = e.submitter;
+          if (b) b.disabled = true;
+          try {
+            await save(Object.fromEntries(new FormData(f)));
+          } catch (err) {
+            toast(err.message);
+          } finally {
+            if (b) b.disabled = false;
+          }
+        };
+        if (!dlg.open) dlg.showModal();
+        icons();
+        return f;
+      }
+      const id = () => Date.now() + "-" + crypto.randomUUID();
+      const base = (n) => round(+n * factor());
+      function order(buy) {
+        let names = [
+          ...new Set(orders.filter((r) => r.buy === buy).map((r) => r.name)),
+        ];
+        let f = modal(
+          buy ? "Buy Robux" : "Sell Robux",
+          field(
+            "name",
+            buy ? "Supplier name" : "Customer name",
+            "text",
+            "",
+            "list=names",
+          ) +
+            "<datalist id=names>" +
+            names.map((n) => "<option>" + esc(n) + "</option>").join("") +
+            "</datalist>" +
+            (buy
+              ? field("source", "Source type", sources)
+              : field("username", "Roblox username") +
+                field("contact", "Contact / platform", "text", "", "optional") +
+                field("delivery", "Delivery method", delivery)) +
+            qty() +
+            (buy
+              ? num(
+                  "rate",
+                  "Rate per 1,000 (" + unit() + ")",
+                  "",
+                  "step=any optional",
+                )
+              : "") +
+            num(
+              "total",
+              (buy ? "Total cost" : "Selling price") + " (" + unit() + ")",
+            ) +
+            method() +
+            field("status", "Payment status", statuses) +
+            num("paid", "Paid amount (" + unit() + ")") +
+            (buy ? "" : field("stage", "Order status", stages)) +
+            when() +
+            note() +
+            '<p class="wide green" id=quote></p>',
+          (v) => {
+            let total = base(v.total),
+              paid =
+                v.status === "Paid"
+                  ? total
+                  : v.status === "Due"
+                    ? 0
+                    : base(v.paid);
+            check(total > 0, "Enter a positive amount");
+            check(
+              v.status !== "Partial" || (paid > 0 && paid < total),
+              "Partial amount must be between zero and total",
+            );
+            delete v.rate;
+            delete v.status;
+            return commit((x) =>
+              x[buy ? "purchases" : "sales"].push({
+                ...v,
+                name: v.name.trim(),
+                q: +v.q,
+                id: id(),
+                paid,
+                total,
+              }),
+            );
+          },
+          buy ? "Record purchase" : "Record sale",
+        );
+        let a = f.elements;
+        function update(e) {
+          let q = +a.q.value;
+          a.paid.disabled = a.status.value !== "Partial";
+          a.paid.parentNode.hidden = a.paid.disabled;
+          if (buy) {
+            if (e?.target === a.total)
+              a.rate.value = q ? (+a.total.value * 1000) / q : "";
+            else if ([a.q, a.rate].includes(e?.target) && a.rate.value)
+              a.total.value = round((q * a.rate.value) / 1000);
+          } else {
+            let m = a.delivery.value,
+              u = tax(q, m);
+            $("#quote").textContent =
+              (m === delivery[1]
+                ? "Set Gamepass price to R$ " + u + " • "
+                : "") +
+              "Stock required " +
+              u +
+              " / " +
+              stock +
+              " • Receives " +
+              net(q, m) +
+              " • " +
+              (u > stock
+                ? "Insufficient stock"
+                : "Estimated profit " +
+                  money(
+                    base(a.total.value) - (stock ? (value * u) / stock : 0),
+                  ));
+          }
+        }
+        f.oninput = update;
+        update();
+      }
+      function detail(id) {
+        let a = findOrder(id),
+          rows = orders.filter((r) => r.name === a.name && r.buy === a.buy);
+        modal(
+          esc(a.name),
+          "<div class=wide><p>Lifetime " +
+            (a.buy ? "purchases" : "profit") +
+            " " +
+            money(rows.reduce((s, r) => s + (a.buy ? r.total : r.gain), 0)) +
+            "</p>" +
+            rows
+              .map(
+                (r) =>
+                  "<small>" +
+                  esc(
+                    [r.date, r.username, r.contact, r.notes]
+                      .filter(Boolean)
+                      .join(" · "),
+                  ) +
+                  "</small><br>",
+              )
+              .join("") +
+            "<div id=history></div></div>",
+          null,
+          "",
+          true,
+        );
+        ledgerTable("#history", rows);
+      }
+      function settle(ref) {
+        let r = findOrder(ref);
+        modal(
+          "Settle due / Add payment",
+          "<p class=wide>" +
+            esc(r.name) +
+            " • " +
+            money(r.due) +
+            " outstanding</p>" +
+            num("total", "Payment (" + unit() + ")", round(r.due / factor())) +
+            method() +
+            when() +
+            field("full", "Settlement", ["Entered amount", "Full balance"]),
+          (v) =>
+            commit((x) =>
+              x.due_payments.push({
+                ref,
+                id: id(),
+                method: v.method,
+                date: v.date,
+                total: v.full === "Full balance" ? r.due : base(v.total),
+              }),
+            ),
+          "Add payment",
+        );
+      }
+      function stage(id) {
+        modal(
+          "Order status",
+          field("stage", "Status", stages, findOrder(id).stage) +
+            "<p>Cancellation reverses stock, revenue and initial payment. Remove settlements first.</p>",
+          (v) =>
+            commit((x) => (x.sales.find((r) => r.id === id).stage = v.stage)),
+        );
+      }
+      function removeRecord(id) {
+        if (
+          confirm(
+            "Delete record and any linked settlements? Balances and profits will be recalculated.",
+          )
+        )
+          commit((x) => {
+            for (let t of tables)
+              x[t] = x[t].filter((r) => r.id !== id && r.ref !== id);
+          });
+      }
+      async function receipt(id) {
+        let r = findOrder(id),
+          text = [
+            "RobuxLedger • Order " + id,
+            r.date + " • @" + r.username,
+            "Robux: " + r.q,
+            r.delivery,
+            "Gamepass price: " +
+              (r.delivery.startsWith("Gamepass")
+                ? tax(r.q, r.delivery)
+                : "N/A"),
+            "Receives: " + net(r.q, r.delivery),
+            "Total: " + money(r.total),
+            "Paid: " +
+              money(r.cancel ? 0 : r.total - r.due) +
+              " • Due: " +
+              money(r.due),
+            r.stage,
+          ].join("\n");
+        try {
+          await navigator.clipboard.writeText(text);
+          toast("Receipt copied");
+        } catch {
+          modal(
+            "Copy receipt",
+            "<textarea rows=10 class=wide readonly>" +
+              esc(text) +
+              "</textarea>",
+          );
+          $("textarea").select();
+        }
+      }
+      function opening() {
+        modal(
+          "Opening balances • BDT",
+          methods
+            .map((m, i) =>
+              num("w" + i, m, db.wallets.find((r) => r.id === m)?.total || 0),
+            )
+            .join(""),
+          (v) =>
+            commit(
+              (x) =>
+                (x.wallets = methods.map((id, i) => ({
+                  id,
+                  total: +v["w" + i],
+                }))),
+            ),
+        );
+      }
+      function expense() {
+        modal(
+          "Add expense",
+          field("name", "Expense name") +
+            num("total", "Cost (" + unit() + ")") +
+            method() +
+            when() +
+            note(),
+          (v) =>
+            commit((x) =>
+              x.expenses.push({ ...v, id: id(), total: base(v.total) }),
+            ),
+        );
+      }
+      function calculator() {
+        $("#view").innerHTML =
+          '<h1>Tax & profit calculator</h1><form class="box gap"><div class=fields>' +
+          qty("before", "Before tax • Gamepass price", 1000) +
+          qty("after", "After tax • requested Robux", 700) +
+          num(
+            "rate",
+            "Selling rate per 1,000 (" + unit() + ")",
+            round(950 / factor()),
+          ) +
+          '</div><div id=answer class="grid cards"></div></form>';
+        let f = $("#view form"),
+          a = f.elements;
+        f.onsubmit = (e) => e.preventDefault();
+        f.oninput = (e) => {
+          if (e?.target === a.before)
+            a.after.value = Math.floor((a.before.value * 7) / 10);
+          if (e?.target === a.after)
+            a.before.value = Math.ceil((a.after.value * 10) / 7);
+          let q = +a.before.value,
+            total = (a.after.value * a.rate.value * factor()) / 1000;
+          $("#answer").innerHTML = f.checkValidity()
+            ? card(
+                "Required stock",
+                "box",
+                "purple",
+                fmt(q),
+                q > stock ? "Insufficient stock" : "Available",
+              ) +
+              card("Gamepass price", "ticket", "blue", fmt(q)) +
+              card("Selling price", "banknote", "green", money(total)) +
+              card(
+                "Estimated profit",
+                "trending-up",
+                "green",
+                stock ? money(total - (q * value) / stock) : "No stock",
+              )
+            : "Enter positive whole Robux amounts and a valid rate.";
+          icons();
+        };
+        f.oninput();
+      }
+      function currency() {
+        commit((x) => (x.settings.currency = usd() ? "BDT" : "USD"));
+      }
+      function settings() {
+        $("#view").innerHTML =
+          '<h1>Settings</h1><section class="box gap"><h2>Preferences</h2><form class=fields>' +
+          field(
+            "currency",
+            "Display currency",
+            ["BDT", "USD"],
+            db.settings.currency,
+          ) +
+          num("rate", "BDT per USD", db.settings.rate) +
+          "<button class=primary>Save preferences</button>" +
+          btn("Switch theme", "theme()", "", "sun") +
+          '</form></section><section class="box gap"><h2>Cloud sync</h2><p>' +
+          (user
+            ? esc(user.email)
+            : "Demo data is stored only in this browser.") +
+          '</p><div class="row wrap gap">' +
+          (user
+            ? btn("Sign out", "logout()")
+            : btn("Sign in / Sign up", "auth()", "primary") +
+              btn("Supabase setup", "setup()")) +
+          '</div></section><section class="box gap"><h2>Backup & export</h2><div class="row gap wrap">' +
+          btn("Export Full Backup (JSON)", "download(false)") +
+          btn("Import Backup (JSON)", "$('#file').click()") +
+          btn("Export Transactions (CSV)", "download(true)") +
+          '<input hidden type=file id=file accept=".json" onchange="restore(this.files[0])"></div></section>';
+        $("#view form").onsubmit = (e) => {
+          e.preventDefault();
+          let a = e.target.elements;
+          commit((x) =>
+            Object.assign(x.settings, {
+              rate: +a.rate.value,
+              currency: a.currency.value,
+            }),
+          );
+        };
+      }
+      function download(csv) {
+        let rows = tables.flatMap((t) =>
+            db[t].map((r) => ({ ...r, table: t })),
+          ),
+          keys = [...new Set(rows.flatMap(Object.keys))];
+        let quote = (v) =>
+          '"' +
+          String(v ?? "")
+            .replace(/^(\s*[=+@-])/, "'$1")
+            .replaceAll('"', '""') +
+          '"';
+        let data = csv
+          ? "\ufeff" +
+            [keys, ...rows.map((r) => keys.map((k) => r[k]))]
+              .map((r) => r.map(quote).join(","))
+              .join("\r\n")
+          : JSON.stringify(db, null, 2);
+        let a = document.createElement("a");
+        a.href = URL.createObjectURL(
+          new Blob([data], { type: csv ? "text/csv" : "application/json" }),
+        );
+        a.download = "RobuxLedger-" + date() + (csv ? ".csv" : ".json");
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+        toast("Export prepared");
+      }
+      async function restore(file) {
+        try {
+          let x = JSON.parse(await file.text());
+          check(
+            tables.every((t) => Array.isArray(x[t])) && x.settings,
+            "Invalid backup",
+          );
+          if (confirm("Replace this ledger with the backup?"))
+            await commit((d) => {
+              for (let t of tables) d[t] = x[t];
+              d.settings.rate = x.settings.rate;
+              d.settings.currency = x.settings.currency;
+            });
+        } catch {
+          toast("Invalid backup");
+        }
+      }
+
+      let revisionAtOpen,
+        sequence = 0,
+        refreshLater = false;
+      async function rpc(args = {}) {
+        let { data, error } = await client.rpc("ledger", args);
+        if (error) throw error;
+        return { ...data, settings: { ...empty().settings, ...data.settings } };
+      }
+      async function commit(change) {
+        if (busy) return;
+        busy = true;
+        try {
+          let x = structuredClone(db),
+            rev = db.settings.revision;
+          check(
+            !dlg.open || revisionAtOpen === rev,
+            "Data changed. Reopen this form.",
+          );
+          change(x);
+          compute(x);
+          x.settings.revision = rev + 1;
+          if (user) {
+            let owner = user.id;
+            sequence++;
+            x = await rpc({ expected: rev, snapshot: x });
+            check(user?.id === owner, "Session changed");
+          } else {
+            check(
+              (JSON.parse(ls.demo || "null")?.settings.revision || 0) === rev,
+              "Demo changed. Reload first.",
+            );
+            ls.demo = JSON.stringify(x);
+          }
+          db = x;
+          dlg.close();
+          render();
+          toast("Saved");
+        } catch (err) {
+          compute(db);
+          toast(err.message);
+          if (user) refreshLater = true;
+        } finally {
+          busy = false;
+          if (refreshLater) {
+            refreshLater = false;
+            refresh();
+          }
+        }
+      }
+      function setup() {
+        modal(
+          "Supabase setup",
+          field("url", "Project URL", "url", ls.project || SUPABASE_URL) +
+            field(
+              "key",
+              "Public anon / publishable key",
+              "text",
+              ls.publicKey || SUPABASE_ANON_KEY,
+              "maxlength=2000",
+            ) +
+            "<p class=wide>Use only your own Supabase project. Never enter a service role key.</p>",
+          (v) => {
+            check(
+              /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(v.url),
+              "Use the Supabase project URL",
+            );
+            check(
+              v.key.startsWith("sb_publishable_") ||
+                JSON.parse(atob(v.key.split(".")[1])).role === "anon",
+              "Public keys only",
+            );
+            ls.project = v.url;
+            ls.publicKey = v.key;
+            location.reload();
+          },
+          "Save connection",
+        );
+      }
+      function auth() {
+        modal(
+          "RobuxLedger",
+          field("email", "Email", "email") +
+            field("password", "Password", "password", "", "minlength=6") +
+            '<div class="wide row wrap">' +
+            btn("Sign up", "signup()") +
+            btn("Supabase setup", "setup()") +
+            "</div>" +
+            btn("Try Demo Mode (Local Storage)", "demo()", "wide active"),
+          (v) => login(v, false),
+          "Sign in",
+        );
+      }
+      function signup() {
+        let f = $("dialog form");
+        if (f.reportValidity())
+          login(Object.fromEntries(new FormData(f)), true);
+      }
+      async function login(v, register) {
+        try {
+          check(client, "Configure Supabase first or try demo mode.");
+          let { data, error } = register
+            ? await client.auth.signUp(v)
+            : await client.auth.signInWithPassword(v);
+          if (error) throw error;
+          if (!data.session) toast("Check your email to confirm sign-up.");
+        } catch (e) {
+          toast(e.message);
+        }
+      }
+      function demo() {
+        if (!ls.demo) ls.demo = JSON.stringify(db);
+        dlg.close();
+        go(0);
+        toast("Local demo enabled");
+      }
+      async function logout() {
+        if (busy) return;
+        let { error } = await client.auth.signOut({ scope: "local" });
+        if (error) toast(error.message);
+      }
+      async function refresh() {
+        if (!user) return;
+        if (busy) {
+          refreshLater = true;
+          return;
+        }
+        let seq = ++sequence;
+        try {
+          let x = await rpc();
+          if (
+            seq !== sequence ||
+            busy ||
+            x.settings.revision <= db.settings.revision
+          )
+            return;
+          compute(x);
+          db = x;
+          render();
+          toast("Synced");
+        } catch (e) {
+          compute(db);
+          toast(e.message);
+        }
+      }
+      async function session(next) {
+        if (next?.id === user?.id && $("main").innerHTML) return;
+        let seq = ++sequence;
+        if (channel) {
+          client.removeChannel(channel);
+          channel = null;
+        }
+        dlg.close();
+        user = next;
+        page = 0;
+        db = empty();
+        $("main").innerHTML = "<p>Loading ledger…</p>";
+        $("aside").innerHTML = $("nav").innerHTML = "";
+        try {
+          let x = user ? await rpc() : ls.demo ? JSON.parse(ls.demo) : sample();
+          if (seq !== sequence) return;
+          compute(x);
+          db = x;
+          render();
+          if (user)
+            channel = client
+              .channel("ledger-" + user.id)
+              .on(
+                "postgres_changes",
+                {
+                  event: "*",
+                  schema: "public",
+                  table: "settings",
+                  filter: "user_id=eq." + user.id,
+                },
+                refresh,
+              )
+              .subscribe((s) => {
+                if (s === "SUBSCRIBED") refresh();
+              });
+        } catch (e) {
+          $("main").innerHTML =
+            "<p>" +
+            esc(e.message) +
+            "</p>" +
+            btn("Retry", "location.reload()") +
+            (user ? btn("Sign out", "logout()") : "");
+        }
+      }
+      document.body.classList.toggle("light", ls.theme === "light");
+      let url = ls.project || SUPABASE_URL,
+        key = ls.publicKey || SUPABASE_ANON_KEY;
+      if (url && key && window.supabase) {
+        client = supabase.createClient(url, key);
+        client.auth.onAuthStateChange((event, s) =>
+          setTimeout(() => session(s?.user), 0),
+        );
+      } else {
+        session(null);
+        if (url && key)
+          toast("Cloud library unavailable. Showing local demo only.");
+      }
+      window.addEventListener("focus", () => {
+        if (channel) refresh();
+      });
+      window.addEventListener("storage", (e) => {
+        if (!user && e.key === "demo" && !busy && !dlg.open) location.reload();
+      });
+    </script>
+  </body>
+</html>
